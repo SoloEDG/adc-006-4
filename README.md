@@ -17,8 +17,20 @@ npm run build
 
 - Draft / verifier trace: proposal candidates, token decisions, committed output, and bonus token.
 - KV cache: page slot ownership, active and reusable pages, and position/reference invariants.
-- Accept / reject ledger: round-level proposals, rollback and committed counts.
-- Throughput comparison: fixed-round throughput and active cache occupancy for draft lengths 2, 4, 6 and 8.
+- Accept / reject ledger: round-level proposals, rollback and committed counts, including budget-blocked rounds.
+- Throughput comparison: fixed-round throughput and active cache occupancy for draft lengths 2, 4, 6 and 8 under one shared budget.
+- Page-boundary study: rejection before versus after a page boundary, compared on completable tokens and the memory cap.
+
+## Hard active-page budget
+
+`pageBudget` caps the number of active pages. A round is assembled off-state on a scratch copy and is either committed whole or rejected whole:
+
+- The required page count is the round's transient peak, because every draft candidate occupies a page slot before the rejected tail is rolled back.
+- If that peak does not fit the budget, nothing is written: no draft tokens, no rollback, no committed prefix; the ledger records a `blocked` round with `committed = 0`.
+- Active pages never exceed `pageBudget`, including while a round is in flight.
+- Lowering the budget evicts tail pages until the cap holds; `releaseTailPage` frees the newest page so a blocked experiment can resume at its original commit rate.
+
+The page-boundary study arms a round so the first rejected candidate lands on the last slot of the current page ("before") or the first slot of the next page ("after"). The extra transient page makes the after case hit the cap sooner; both arms are then resumed after a page release to confirm the original commit rate returns.
 
 ## Baseline scope
 
